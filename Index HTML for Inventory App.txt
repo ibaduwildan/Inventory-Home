@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catatan Inventoris Rumah Tangga</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts & FontAwesome Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Warna Kustom Berdasarkan Aksen Pilihan User */
+    .color-primary { color: #4682b4; }
+    .bg-primary { background-color: #4682b4; }
+    .bg-primary-hover:hover { background-color: #3b6d98; }
+    .border-primary { border-color: #4682b4; }
+    .focus-primary:focus { --tw-ring-color: #4682b4; border-color: #4682b4; }
+    
+    .color-secondary { color: #778899; }
+    .bg-secondary { background-color: #778899; }
+    .bg-secondary-hover:hover { background-color: #657381; }
+    .border-secondary { border-color: #778899; }
+    
+    /* Animasi Halus */
+    .transition-all-custom {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen">
+
+  <!-- NOTIFIKASI TOAST (Sistem Pengganti alert() Browser) -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- NAVIGATION BAR -->
+  <nav class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        <div class="flex items-center gap-3">
+          <div class="bg-primary text-white p-2 rounded-lg">
+            <i class="fa-solid fa-boxes-stacked text-xl"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-lg text-gray-900 leading-tight">Catatan Inventoris</h1>
+            <p class="text-xs text-gray-500">Rumah Tangga & Aset</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <!-- Indikator Koneksi Mode -->
+          <div id="status-mode" class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span>Mode Demo (Offline)</span>
+          </div>
+          <button onclick="bukaModalTambah()" class="bg-primary bg-primary-hover text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Tambah Barang
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- UTAMA -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- BAGIAN RINGKASAN DATA (KARTU STATISTIK) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <!-- Total Nilai Inventoris -->
+      <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Nilai Inventoris</p>
+          <h3 id="stat-total-nilai" class="text-2xl font-bold color-primary mt-1">Rp0</h3>
+        </div>
+        <div class="p-3 bg-blue-50 text-[#4682b4] rounded-lg">
+          <i class="fa-solid fa-wallet text-2xl"></i>
+        </div>
+      </div>
+
+      <!-- Total Jumlah Item -->
+      <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Jenis Barang Unik</p>
+          <h3 id="stat-total-item" class="text-2xl font-bold text-gray-800 mt-1">0 Barang</h3>
+        </div>
+        <div class="p-3 bg-gray-100 text-[#778899] rounded-lg">
+          <i class="fa-solid fa-tag text-2xl"></i>
+        </div>
+      </div>
+
+      <!-- Total Stok Barang -->
+      <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Akumulasi Stok Unit</p>
+          <h3 id="stat-total-stok" class="text-2xl font-bold text-gray-800 mt-1">0 Unit</h3>
+        </div>
+        <div class="p-3 bg-gray-100 text-[#778899] rounded-lg">
+          <i class="fa-solid fa-warehouse text-2xl"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- PENCARIAN & TABEL DATA -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <!-- Header Kontrol Pencarian -->
+      <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-gray-50/50">
+        <div class="relative w-full sm:max-w-md">
+          <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </span>
+          <input type="text" id="cari-input" oninput="saringData()" placeholder="Cari nama barang atau kategori..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary focus:border-transparent">
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <button onclick="memuatData()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
+            <i class="fa-solid fa-rotate"></i> Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      <!-- TABEL DINAMIS RESPONSIF -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-100 border-b border-gray-200">
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase">ID Barang</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase">Nama Barang</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase">Kategori</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase">Lokasi</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase text-center">Stok</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase">Satuan</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase text-right">Harga Per Satuan</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase text-right">Total Harga</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase text-center">Diperbarui</th>
+              <th class="p-4 text-xs font-semibold text-gray-600 uppercase text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-body" class="divide-y divide-gray-100">
+            <!-- Loader Awal saat memuat data -->
+            <tr>
+              <td colspan="10" class="text-center py-12 text-gray-500">
+                <div class="flex flex-col items-center justify-center gap-3">
+                  <i class="fa-solid fa-spinner animate-spin text-3xl color-primary"></i>
+                  <span>Mengambil data dari Google Sheets...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL FORM INPUT (TAMBAH / UBAH BARANG) -->
+  <div id="modal-barang" class="fixed inset-0 z-50 overflow-y-auto hidden bg-gray-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-xl overflow-hidden transform transition-all">
+      <div class="bg-primary text-white p-5 flex justify-between items-center">
+        <h3 id="modal-title" class="font-bold text-lg flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square"></i> Form Barang
+        </h3>
+        <button onclick="tutupModal()" class="text-white hover:text-gray-200 text-xl font-semibold focus:outline-none">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      
+      <form id="form-barang" onsubmit="simpanData(event)" class="p-6 space-y-4">
+        <!-- Hidden input untuk menampung ID barang saat edit -->
+        <input type="hidden" id="form-id">
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Nama Barang *</label>
+          <input type="text" id="form-nama" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Kategori *</label>
+            <input type="text" id="form-kategori" list="list-kategori" required placeholder="Contoh: Dapur, Elektronik" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+            <datalist id="list-kategori">
+              <option value="Dapur">
+              <option value="Elektronik">
+              <option value="Kebersihan">
+              <option value="Peralatan Mandi">
+              <option value="Kamar Tidur">
+              <option value="Peralatan Kerja">
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi Penyimpanan</label>
+            <input type="text" id="form-lokasi" placeholder="Contoh: Rak Utama, Gudang" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Stok *</label>
+            <input type="number" id="form-stok" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Satuan *</label>
+            <input type="text" id="form-satuan" required placeholder="Unit, Pcs, Box, dll" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Harga Satuan (Rp) *</label>
+            <input type="number" id="form-harga" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus-primary">
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-gray-200 flex justify-end gap-3">
+          <button type="button" onclick="tutupModal()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">Batal</button>
+          <button type="submit" id="btn-submit" class="bg-primary bg-primary-hover text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HAPUS (Custom modal sebagai ganti confirm() browser) -->
+  <div id="modal-hapus" class="fixed inset-0 z-50 overflow-y-auto hidden bg-gray-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden transform transition-all">
+      <div class="p-6 text-center">
+        <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">Konfirmasi Hapus</h3>
+        <p class="text-sm text-gray-500 mb-6">Apakah Anda yakin ingin menghapus barang <span id="nama-barang-hapus" class="font-bold text-gray-800"></span>? Tindakan ini tidak dapat dibatalkan.</p>
+        <div class="flex justify-center gap-3">
+          <button onclick="tutupModalHapus()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">Batal</button>
+          <button id="btn-konfirmasi-hapus" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // --- SISTEM DETEKSI DAN MOCKING UNTUK MODE OFFLINE / PREVIEW ---
+    if (typeof google === 'undefined') {
+      console.warn("Sistem mendeteksi bahwa aplikasi berjalan di luar lingkungan Google Apps Script. Mengaktifkan Mode Demo (Offline).");
+      
+      // Mengaktifkan visualisasi badge Mode Demo
+      document.addEventListener("DOMContentLoaded", () => {
+        const badge = document.getElementById("status-mode");
+        if (badge) badge.classList.remove("hidden");
+      });
+
+      // Database tiruan untuk simulasi data offline
+      let databaseTiruan = [
+        { id: "BRG-1082", namaBarang: "Panci Presto 8L", kategori: "Dapur", lokasi: "Lemari Bawah", jumlahStok: 1, satuan: "Pcs", hargaSatuan: 245000, totalHarga: 245000, tanggalDiperbarui: "2026-06-01" },
+        { id: "BRG-4391", namaBarang: "Lampu Pintar LED 12W", kategori: "Elektronik", lokasi: "Gudang Tengah", jumlahStok: 8, satuan: "Unit", hargaSatuan: 85000, totalHarga: 680000, tanggalDiperbarui: "2026-06-05" },
+        { id: "BRG-8722", namaBarang: "Sapu Serat Rayon", kategori: "Kebersihan", lokasi: "Gantungan Belakang", jumlahStok: 2, satuan: "Pcs", hargaSatuan: 45000, totalHarga: 90000, tanggalDiperbarui: "2026-06-06" }
+      ];
+
+      // Simulasi API google.script.run secara lokal
+      window.google = {
+        script: {
+          run: {
+            successHandler: null,
+            failureHandler: null,
+            withSuccessHandler: function(handler) {
+              this.successHandler = handler;
+              return this;
+            },
+            withFailureHandler: function(handler) {
+              this.failureHandler = handler;
+              return this;
+            },
+            ambilSemuaData: function() {
+              setTimeout(() => {
+                if (this.successHandler) this.successHandler([...databaseTiruan]);
+              }, 500);
+            },
+            tambahBarang: function(data) {
+              setTimeout(() => {
+                const newId = "BRG-" + Math.floor(1000 + Math.random() * 9000);
+                const hariIni = new Date().toISOString().split('T')[0];
+                const itemBaru = {
+                  id: newId,
+                  namaBarang: data.namaBarang,
+                  kategori: data.kategori,
+                  lokasi: data.lokasi,
+                  jumlahStok: Number(data.jumlahStok),
+                  satuan: data.satuan,
+                  hargaSatuan: Number(data.hargaSatuan),
+                  totalHarga: Number(data.jumlahStok) * Number(data.hargaSatuan),
+                  tanggalDiperbarui: hariIni
+                };
+                databaseTiruan.push(itemBaru);
+                if (this.successHandler) {
+                  this.successHandler({ sukses: true, pesan: `Barang '${data.namaBarang}' berhasil ditambahkan ke database simulasi!` });
+                }
+              }, 500);
+            },
+            ubahBarang: function(id, data) {
+              setTimeout(() => {
+                const indeks = databaseTiruan.findIndex(item => item.id === id);
+                if (indeks !== -1) {
+                  databaseTiruan[indeks] = {
+                    ...databaseTiruan[indeks],
+                    namaBarang: data.namaBarang,
+                    kategori: data.kategori,
+                    lokasi: data.lokasi,
+                    jumlahStok: Number(data.jumlahStok),
+                    satuan: data.satuan,
+                    hargaSatuan: Number(data.hargaSatuan),
+                    totalHarga: Number(data.jumlahStok) * Number(data.hargaSatuan),
+                    tanggalDiperbarui: new Date().toISOString().split('T')[0]
+                  };
+                  if (this.successHandler) {
+                    this.successHandler({ sukses: true, pesan: `Data '${data.namaBarang}' berhasil diperbarui di database simulasi!` });
+                  }
+                } else {
+                  if (this.successHandler) this.successHandler({ sukses: false, pesan: "Data barang gagal diperbarui (Tidak ditemukan)." });
+                }
+              }, 500);
+            },
+            hapusBarang: function(id) {
+              setTimeout(() => {
+                const indeks = databaseTiruan.findIndex(item => item.id === id);
+                if (indeks !== -1) {
+                  databaseTiruan.splice(indeks, 1);
+                  if (this.successHandler) {
+                    this.successHandler({ sukses: true, pesan: "Barang berhasil dihapus dari database simulasi!" });
+                  }
+                } else {
+                  if (this.successHandler) this.successHandler({ sukses: false, pesan: "Barang gagal dihapus (Tidak ditemukan)." });
+                }
+              }, 500);
+            }
+          }
+        }
+      };
+    }
+
+    let inventorisData = [];
+
+    // FUNGSI UTAMA: Membersihkan, Menyelaraskan Kolom Tertukar, dan Melindungi Perhitungan dari NaN
+    function bersihkanDanVerifikasiData(data) {
+      if (!Array.isArray(data)) return [];
+      return data.map(item => {
+        let lokasi = item.lokasi;
+        let jumlahStok = item.jumlahStok;
+        let hargaSatuan = Number(item.hargaSatuan);
+        
+        // DETEKSI SWAP: Jika stok berupa teks non-angka (seperti "Dapur", "Gudang") 
+        // dan lokasi berupa angka murni, maka posisi kolom mereka terbalik di Google Sheets.
+        const stokApakahTeks = isNaN(Number(jumlahStok)) || jumlahStok === "" || jumlahStok === null;
+        const lokasiApakahAngka = !isNaN(Number(lokasi)) && lokasi !== "" && lokasi !== null && lokasi !== '-';
+        
+        if (stokApakahTeks && lokasiApakahAngka) {
+          // Lakukan swap otomatis di frontend demi kecocokan UI & kalkulasi matematika
+          let temp = lokasi;
+          lokasi = jumlahStok;
+          jumlahStok = Number(temp);
+        } else {
+          jumlahStok = Number(jumlahStok);
+        }
+        
+        // Pastikan variabel angka aman dari nilai NaN
+        if (isNaN(jumlahStok)) jumlahStok = 0;
+        if (isNaN(hargaSatuan)) hargaSatuan = 0;
+        
+        // Hitung ulang Total Harga secara mandiri untuk menghindari kegagalan formula spreadsheet (seperti #VALUE!)
+        let totalHarga = Number(item.totalHarga);
+        if (isNaN(totalHarga) || totalHarga === 0) {
+          totalHarga = jumlahStok * hargaSatuan;
+        }
+        
+        return {
+          ...item,
+          lokasi: lokasi || '-',
+          jumlahStok: jumlahStok,
+          hargaSatuan: hargaSatuan,
+          totalHarga: totalHarga
+        };
+      });
+    }
+
+    // Fungsi Pembantu Pembuat Toast Notifikasi Kustom
+    function tunjukkanToast(pesan, jenis = "sukses") {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const ikon = jenis === "sukses" 
+        ? '<i class="fa-solid fa-circle-check text-green-500 text-lg"></i>' 
+        : '<i class="fa-solid fa-circle-xmark text-red-500 text-lg"></i>';
+        
+      toast.className = `bg-white border-l-4 ${jenis === 'sukses' ? 'border-green-500' : 'border-red-500'} p-4 rounded-r-lg shadow-lg flex items-center gap-3 pointer-events-auto transform translate-y-2 opacity-0 transition-all duration-300`;
+      
+      toast.innerHTML = `
+        ${ikon}
+        <p class="text-sm font-medium text-gray-800">${pesan}</p>
+      `;
+      
+      container.appendChild(toast);
+      
+      // Animasi masuk
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 50);
+      
+      // Hilangkan otomatis dalam 4 detik
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // Ambil data pertama kali saat halaman siap
+    window.addEventListener('DOMContentLoaded', () => {
+      memuatData();
+    });
+
+    // Ambil data dari Google Apps Script Backend (code.gs -> ambilSemuaData)
+    function memuatData() {
+      const tbody = document.getElementById('tabel-body');
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="10" class="text-center py-12 text-gray-500">
+            <div class="flex flex-col items-center justify-center gap-3">
+              <i class="fa-solid fa-spinner animate-spin text-3xl color-primary"></i>
+              <span>Memperbarui data...</span>
+            </div>
+          </td>
+        </tr>
+      `;
+      
+      google.script.run
+        .withSuccessHandler(function(data) {
+          // Bersihkan dan amankan data sebelum diproses untuk rendering
+          inventorisData = bersihkanDanVerifikasiData(data);
+          tampilkanData(inventorisData);
+          updateRingkasan(inventorisData);
+        })
+        .withFailureHandler(function(error) {
+          tunjukkanToast("Gagal mengambil data: " + error.message, "error");
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="10" class="text-center py-8 text-red-500 font-semibold">
+                Gagal memuat data inventoris. Silakan muat ulang halaman.
+              </td>
+            </tr>
+          `;
+        })
+        .ambilSemuaData();
+    }
+
+    // Hitung ringkasan data statistik di atas halaman
+    function updateRingkasan(data) {
+      let totalNilai = 0;
+      let totalItem = data.length;
+      let totalStok = 0;
+
+      data.forEach(item => {
+        let total = Number(item.totalHarga);
+        let stok = Number(item.jumlahStok);
+        
+        if (isNaN(total)) total = 0;
+        if (isNaN(stok)) stok = 0;
+
+        totalNilai += total;
+        totalStok += stok;
+      });
+
+      // Format ke Rupiah
+      document.getElementById('stat-total-nilai').innerText = formatRupiah(totalNilai);
+      document.getElementById('stat-total-item').innerText = `${totalItem} Barang`;
+      document.getElementById('stat-total-stok').innerText = `${totalStok} Unit`;
+    }
+
+    // Format Mata Uang Rupiah (Indonesia) - Diproteksi dari nilai NaN
+    function formatRupiah(angka) {
+      let nominal = Number(angka);
+      if (isNaN(nominal)) nominal = 0;
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0
+      }).format(nominal);
+    }
+
+    // Menampilkan data ke dalam tabel HTML
+    function tampilkanData(data) {
+      const tbody = document.getElementById('tabel-body');
+      if (data.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="text-center py-12 text-gray-400">
+              <i class="fa-solid fa-box-open text-4xl mb-2 block"></i>
+              Belum ada data barang di inventoris.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let barisHTML = "";
+      data.forEach(item => {
+        barisHTML += `
+          <tr class="hover:bg-gray-50 transition">
+            <td class="p-4 text-sm font-semibold text-gray-500">${item.id}</td>
+            <td class="p-4 text-sm font-semibold text-gray-900">${item.namaBarang}</td>
+            <td class="p-4 text-sm text-gray-600">
+              <span class="px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full">${item.kategori}</span>
+            </td>
+            <td class="p-4 text-sm text-gray-600">${item.lokasi || '-'}</td>
+            <td class="p-4 text-sm text-center font-bold text-gray-800">${item.jumlahStok}</td>
+            <td class="p-4 text-sm text-gray-500">${item.satuan}</td>
+            <td class="p-4 text-sm text-right text-gray-600">${formatRupiah(item.hargaSatuan)}</td>
+            <td class="p-4 text-sm text-right font-bold text-[#4682b4]">${formatRupiah(item.totalHarga)}</td>
+            <td class="p-4 text-sm text-center text-gray-400 text-xs">${item.tanggalDiperbarui || '-'}</td>
+            <td class="p-4 text-sm text-center">
+              <div class="flex items-center justify-center gap-2">
+                <button onclick="bukaModalEdit('${item.id}')" title="Ubah Data" class="p-1 px-2 border border-gray-300 text-gray-600 hover:text-[#4682b4] hover:border-[#4682b4] rounded transition-all">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="bukaModalHapusKonfirmasi('${item.id}', '${item.namaBarang}')" title="Hapus Data" class="p-1 px-2 border border-gray-300 text-gray-600 hover:text-red-500 hover:border-red-500 rounded transition-all">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = barisHTML;
+    }
+
+    // Melakukan saringan data secara real-time berdasarkan input pencarian
+    function saringData() {
+      const keyword = document.getElementById('cari-input').value.toLowerCase();
+      const dataDisaring = inventorisData.filter(item => {
+        return (
+          item.namaBarang.toLowerCase().includes(keyword) || 
+          item.kategori.toLowerCase().includes(keyword)
+        );
+      });
+      tampilkanData(dataDisaring);
+    }
+
+    // Membuka modal form input dalam keadaan Tambah Baru
+    function bukaModalTambah() {
+      document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-plus-circle"></i> Tambah Barang Baru';
+      document.getElementById('form-id').value = "";
+      document.getElementById('form-barang').reset();
+      
+      const modal = document.getElementById('modal-barang');
+      modal.classList.remove('hidden');
+    }
+
+    // Membuka modal form input dalam keadaan Edit Data
+    function bukaModalEdit(id) {
+      const item = inventorisData.find(d => d.id === id);
+      if (!item) return;
+
+      document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Ubah Data Barang';
+      document.getElementById('form-id').value = item.id;
+      document.getElementById('form-nama').value = item.namaBarang;
+      document.getElementById('form-kategori').value = item.kategori;
+      document.getElementById('form-lokasi').value = item.lokasi;
+      document.getElementById('form-stok').value = item.jumlahStok;
+      document.getElementById('form-satuan').value = item.satuan;
+      document.getElementById('form-harga').value = item.hargaSatuan;
+
+      const modal = document.getElementById('modal-barang');
+      modal.classList.remove('hidden');
+    }
+
+    // Menutup Modal Form Barang
+    function tutupModal() {
+      document.getElementById('modal-barang').classList.add('hidden');
+    }
+
+    // Menyimpan data (Logika pengkondisian Tambah atau Ubah)
+    function simpanData(event) {
+      event.preventDefault();
+
+      const id = document.getElementById('form-id').value;
+      const data = {
+        namaBarang: document.getElementById('form-nama').value,
+        kategori: document.getElementById('form-kategori').value,
+        lokasi: document.getElementById('form-lokasi').value,
+        jumlahStok: document.getElementById('form-stok').value,
+        satuan: document.getElementById('form-satuan').value,
+        hargaSatuan: document.getElementById('form-harga').value
+      };
+
+      const btnSubmit = document.getElementById('btn-submit');
+      const textAwal = btnSubmit.innerHTML;
+      btnSubmit.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Menyimpan...';
+      btnSubmit.disabled = true;
+
+      if (id === "") {
+        // Melakukan Tambah Baru ke Spreadsheet
+        google.script.run
+          .withSuccessHandler(function(response) {
+            btnSubmit.innerHTML = textAwal;
+            btnSubmit.disabled = false;
+            
+            if (response.sukses) {
+              tunjukkanToast(response.pesan, "sukses");
+              tutupModal();
+              memuatData();
+            } else {
+              tunjukkanToast(response.pesan, "error");
+            }
+          })
+          .withFailureHandler(function(error) {
+            btnSubmit.innerHTML = textAwal;
+            btnSubmit.disabled = false;
+            tunjukkanToast("Gagal menyimpan data: " + error.message, "error");
+          })
+          .tambahBarang(data);
+      } else {
+        // Melakukan Pembaruan Data ke Spreadsheet
+        google.script.run
+          .withSuccessHandler(function(response) {
+            btnSubmit.innerHTML = textAwal;
+            btnSubmit.disabled = false;
+            
+            if (response.sukses) {
+              tunjukkanToast(response.pesan, "sukses");
+              tutupModal();
+              memuatData();
+            } else {
+              tunjukkanToast(response.pesan, "error");
+            }
+          })
+          .withFailureHandler(function(error) {
+            btnSubmit.innerHTML = textAwal;
+            btnSubmit.disabled = false;
+            tunjukkanToast("Gagal memperbarui data: " + error.message, "error");
+          })
+          .ubahBarang(id, data);
+      }
+    }
+
+    // Membuka modal konfirmasi hapus kustom
+    let idBarangAkanDihapus = "";
+    function bukaModalHapusKonfirmasi(id, nama) {
+      idBarangAkanDihapus = id;
+      document.getElementById('nama-barang-hapus').innerText = nama;
+      
+      // Set fungsionalitas tombol konfirmasi hapus
+      const btnKonfirmasi = document.getElementById('btn-konfirmasi-hapus');
+      btnKonfirmasi.onclick = eksekusiHapus;
+
+      document.getElementById('modal-hapus').classList.remove('hidden');
+    }
+
+    // Menutup Modal Konfirmasi Hapus
+    function tutupModalHapus() {
+      document.getElementById('modal-hapus').classList.add('hidden');
+      idBarangAkanDihapus = "";
+    }
+
+    // Mengeksekusi penghapusan data di Spreadsheet
+    function eksekusiHapus() {
+      if (idBarangAkanDihapus === "") return;
+
+      const btnHapus = document.getElementById('btn-konfirmasi-hapus');
+      const textAwal = btnHapus.innerHTML;
+      btnHapus.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Menghapus...';
+      btnHapus.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(response) {
+          btnHapus.innerHTML = textAwal;
+          btnHapus.disabled = false;
+          
+          if (response.sukses) {
+            tunjukkanToast(response.pesan, "sukses");
+            tutupModalHapus();
+            memuatData();
+          } else {
+            tunjukkanToast(response.pesan, "error");
+          }
+        })
+        .withFailureHandler(function(error) {
+          btnHapus.innerHTML = textAwal;
+          btnHapus.disabled = false;
+          tunjukkanToast("Gagal menghapus data: " + error.message, "error");
+        })
+        .hapusBarang(idBarangAkanDihapus);
+    }
+  </script>
+</body>
+</html>
